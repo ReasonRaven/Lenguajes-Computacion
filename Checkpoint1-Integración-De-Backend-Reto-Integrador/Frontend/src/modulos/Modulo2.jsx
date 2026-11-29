@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { BarElement, CategoryScale, Chart as ChartJS, LinearScale, LogarithmicScale, Tooltip } from "chart.js";
+import { Bar } from "react-chartjs-2";
 import { post } from "../api.js";
 import { ALGORITMOS_RUTA, COLORES, COORDENADAS_10, GRAFO_10 } from "../datos.js";
 import { useLlamada } from "../useLlamada.js";
@@ -7,6 +9,9 @@ import ErrorMsg from "../components/ErrorMsg.jsx";
 import Explicacion from "../components/Explicacion.jsx";
 import GrafoSVG from "../components/GrafoSVG.jsx";
 import Segmentado from "../components/Segmentado.jsx";
+import { colorEjes } from "../components/GraficaLinea.jsx";
+
+ChartJS.register(BarElement, CategoryScale, LinearScale, LogarithmicScale, Tooltip);
 
 const fmt = (x, d = 4) => (x === null || x === undefined ? "—" : Number(x.toFixed(d)).toString());
 
@@ -427,6 +432,9 @@ function Comparador({ grafo, nodos }) {
               )}
             </div>
           </div>
+          {datos.tabla.length > 1 && (
+            <GraficaComparacion datos={datos} seleccion={fila.clave} onSeleccion={setSeleccion} />
+          )}
           <Explicacion
             texto={datos.explicacion ?? fila.explicacion}
             ia={datos.explicacion_ia ?? fila.explicacion_ia}
@@ -434,6 +442,93 @@ function Comparador({ grafo, nodos }) {
         </div>
       )}
     </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Gráfica comparativa de los algoritmos ejecutados sobre el mismo grafo
+// ---------------------------------------------------------------------------
+
+const METRICAS_RUTA = {
+  costo: { texto: "Costo de la ruta", unidad: "" },
+  tiempo_ms: { texto: "Tiempo", unidad: "ms" },
+  memoria_kb: { texto: "Memoria", unidad: "KB" },
+  nodos_recorridos: { texto: "Nodos recorridos", unidad: "" },
+};
+
+function GraficaComparacion({ datos, seleccion, onSeleccion }) {
+  const [metrica, setMetrica] = useState("tiempo_ms");
+  const [log, setLog] = useState(false);
+  const disponibles = Object.entries(METRICAS_RUTA).filter(([clave]) => datos.tarea === "ruta" || clave !== "costo");
+  const actual = disponibles.some(([clave]) => clave === metrica) ? metrica : "tiempo_ms";
+  const { texto, unidad } = METRICAS_RUTA[actual];
+  const titulo = unidad ? `${texto} (${unidad})` : texto;
+  const valores = datos.tabla.map((f) => f[actual]);
+  const sinRuta = actual === "costo" ? datos.tabla.filter((f) => !f.solucion).map((f) => f.algoritmo) : [];
+  const ejes = colorEjes();
+
+  return (
+    <div style={{ marginTop: "1rem" }}>
+      <div className="fila" style={{ justifyContent: "space-between", marginBottom: "0.5rem" }}>
+        <h4 style={{ margin: 0 }}>Gráfica comparativa</h4>
+        <div className="fila" style={{ gap: "0.75rem" }}>
+          <Segmentado
+            etiqueta="Métrica de la gráfica"
+            valor={actual}
+            onChange={setMetrica}
+            opciones={disponibles.map(([valor, m]) => ({ valor, texto: m.texto }))}
+          />
+          <label className="fila" style={{ gap: "0.4rem", alignItems: "center" }}>
+            <input type="checkbox" checked={log} onChange={(e) => setLog(e.target.checked)} />
+            Escala logarítmica
+          </label>
+        </div>
+      </div>
+      <div className="grafica" style={{ height: 280 }}>
+        <Bar
+          data={{
+            labels: datos.tabla.map((f) => f.algoritmo),
+            datasets: [
+              {
+                label: titulo,
+                // En escala logarítmica un 0 no se puede dibujar: se omite.
+                data: valores.map((v) => (v === null || v === undefined || (log && v <= 0) ? null : v)),
+                backgroundColor: datos.tabla.map((f) => COLORES[f.clave]),
+                borderColor: datos.tabla.map((f) => (f.clave === seleccion ? "#f43f5e" : "transparent")),
+                borderWidth: 3,
+                borderRadius: 6,
+              },
+            ],
+          }}
+          options={{
+            maintainAspectRatio: false,
+            animation: { duration: 400 },
+            onClick: (_, elementos) => elementos.length && onSeleccion(datos.tabla[elementos[0].index].clave),
+            onHover: (evento, elementos) => {
+              if (evento.native?.target) evento.native.target.style.cursor = elementos.length ? "pointer" : "default";
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: { callbacks: { label: (c) => `${titulo}: ${fmt(c.parsed.y, unidad === "KB" ? 2 : 4)}` } },
+            },
+            scales: {
+              x: { ticks: { color: ejes.texto }, grid: { display: false } },
+              y: {
+                type: log ? "logarithmic" : "linear",
+                beginAtZero: !log,
+                ticks: { color: ejes.texto },
+                grid: { color: ejes.rejilla },
+                title: { display: true, text: titulo, color: ejes.texto },
+              },
+            },
+          }}
+        />
+      </div>
+      <p className="leyenda">
+        <span>Haz clic en una barra para ver la ruta de ese algoritmo en el grafo.</span>
+        {sinRuta.length > 0 && <span>Sin barra de costo (no llegaron al destino): {sinRuta.join(", ")}.</span>}
+      </p>
+    </div>
   );
 }
 
