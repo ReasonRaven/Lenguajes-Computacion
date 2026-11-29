@@ -48,7 +48,7 @@ export default function App() {
         <div className="marca">
           <span className="logo" aria-hidden="true">λ</span>
           <div>
-            <h1>Lenguajes de Computación</h1>
+            <h1>AutomataLab</h1>
             <p>Autómatas, rutas, complejidad y algoritmos probabilísticos</p>
           </div>
         </div>
