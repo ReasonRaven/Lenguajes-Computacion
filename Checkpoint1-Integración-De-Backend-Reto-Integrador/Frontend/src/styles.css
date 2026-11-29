@@ -687,3 +687,28 @@ pre.codigo {
 .secuencia { display: flex; flex-wrap: wrap; gap: 0.3rem; font-family: var(--mono); font-size: 0.8rem; }
 .secuencia span { background: var(--panel-2); border-radius: 6px; padding: 0.1rem 0.4rem; }
 .secuencia span.clave { background: var(--ok-bg); color: var(--ok); font-weight: 700; }
+
+/* Guía rápida de uso */
+.como-usar {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.1rem;
+  margin: 0 0 0.9rem;
+  padding: 0;
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+.como-usar li { display: flex; align-items: center; gap: 0.4rem; }
+.como-usar .num {
+  display: grid;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--acento);
+  color: var(--acento-texto);
+  font-size: 0.75rem;
+  font-weight: 700;
+}

@@ -20,6 +20,7 @@ import Explicacion from "../components/Explicacion.jsx";
 import ListaInput from "../components/ListaInput.jsx";
 import Segmentado from "../components/Segmentado.jsx";
 import GraficaLinea from "../components/GraficaLinea.jsx";
+import ComoUsar from "../components/ComoUsar.jsx";
 
 ChartJS.register(BarElement, CategoryScale, Legend, LinearScale, LineElement, LogarithmicScale, PointElement, Tooltip);
 
@@ -118,6 +119,7 @@ function Ordenamiento() {
   return (
     <>
       <form className="panel" onSubmit={enviar}>
+        <ComoUsar pasos={["Marca 2 o más algoritmos", "Genera o escribe la lista", "Compara tiempo y memoria"]} />
         <h3>1. Elige al menos 2 algoritmos</h3>
         <SelectorAlgoritmos seleccion={seleccion} setSeleccion={setSeleccion} n={tamano} />
 
@@ -272,6 +274,7 @@ function Escalabilidad() {
   return (
     <>
       <form className="panel" onSubmit={enviar}>
+        <ComoUsar pasos={["Marca los algoritmos", "Escribe los tamaños n", "Observa cómo crece la curva"]} />
         <h3>1. Algoritmos a medir</h3>
         <SelectorAlgoritmos seleccion={seleccion} setSeleccion={setSeleccion} n={Math.max(0, ...tamanos)} />
         <div className="rejilla" style={{ marginTop: "1rem" }}>
@@ -395,6 +398,7 @@ function Complejidad() {
     <>
       <form className="panel" onSubmit={enviar}>
         <h3>Analiza la complejidad de tu programa</h3>
+        <ComoUsar pasos={["Sube un archivo .py", "Elige peor o mejor caso", "Revisa la complejidad por línea"]} />
         <p className="suave">
           Sube un programa en Python. Se anota cada línea con su costo y se suman para obtener la
           complejidad de cada función y del programa completo.
@@ -481,6 +485,7 @@ function TSPEmpirico() {
     <>
       <form className="panel" onSubmit={enviar}>
         <h3>Prueba empírica del agente viajero (TSP)</h3>
+        <ComoUsar pasos={["Elige el rango de ciudades", "Ejecuta la prueba", "Compara O(n!) contra O(n²)"]} />
         <p className="suave">
           Para cada número de ciudades n se genera un grafo completo y se resuelve dos veces: por
           fuerza bruta (prueba los (n − 1)! ciclos, O(n!), siempre óptimo) y con el vecino más

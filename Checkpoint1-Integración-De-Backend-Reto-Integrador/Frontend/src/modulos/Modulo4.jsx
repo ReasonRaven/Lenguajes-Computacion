@@ -7,6 +7,7 @@ import Explicacion from "../components/Explicacion.jsx";
 import GraficaLinea from "../components/GraficaLinea.jsx";
 import ListaInput from "../components/ListaInput.jsx";
 import Segmentado from "../components/Segmentado.jsx";
+import ComoUsar from "../components/ComoUsar.jsx";
 
 const PRECIOS_CLRS = [1, 5, 8, 9, 10, 17, 17, 20, 24, 30];
 const COLORES_TROZO = ["#fdba63", "#86c5ff", "#5dd27f", "#c792ff", "#fca5a5", "#fde68a", "#99f6e4", "#f9a8d4"];
@@ -78,6 +79,7 @@ function Resolver() {
     <>
       <form className="panel" onSubmit={enviar}>
         <h3>Datos</h3>
+        <ComoUsar pasos={["Escribe precios y la longitud n", "Calcula el corte óptimo", "Compara tabulación contra recursión"]} />
         <div className="rejilla">
           <label className="campo">
             Precios por longitud (1, 2, 3, …)
@@ -188,6 +190,7 @@ function Escalabilidad() {
     <>
       <form className="panel" onSubmit={enviar}>
         <h3>Crecimiento del tiempo con n</h3>
+        <ComoUsar pasos={["Elige el n máximo", "Mide", "Compara las dos curvas"]} />
         <p className="suave">
           Se resuelve la varilla para n = 1, 2, …, n máximo con los precios de CLRS usando los dos métodos.
           Cada unidad extra duplica el trabajo de la recursión; la tabulación apenas cambia.

@@ -10,6 +10,7 @@ import Explicacion from "../components/Explicacion.jsx";
 import GrafoSVG from "../components/GrafoSVG.jsx";
 import Segmentado from "../components/Segmentado.jsx";
 import { colorEjes } from "../components/GraficaLinea.jsx";
+import ComoUsar from "../components/ComoUsar.jsx";
 
 ChartJS.register(BarElement, CategoryScale, LinearScale, LogarithmicScale, Tooltip);
 
@@ -97,6 +98,7 @@ export default function Modulo2() {
           lo que encuentra cada algoritmo con exactamente los mismos datos.
         </p>
       </div>
+      <ComoUsar pasos={["Describe o genera el grafo", "Elige origen, destino y algoritmos", "Clic en una fila o barra para ver su ruta"]} />
       <EntradaGrafo grafo={grafo} setGrafo={setGrafo} nodos={nodos} />
       <Comparador grafo={grafo} nodos={nodos} />
       <AgenteViajero grafo={grafo} nodos={nodos} />

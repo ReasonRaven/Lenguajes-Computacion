@@ -9,6 +9,7 @@ import Explicacion from "../components/Explicacion.jsx";
 import GraficaLinea, { colorEjes } from "../components/GraficaLinea.jsx";
 import ListaInput from "../components/ListaInput.jsx";
 import Segmentado from "../components/Segmentado.jsx";
+import ComoUsar from "../components/ComoUsar.jsx";
 
 ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip);
 
@@ -79,6 +80,7 @@ function MillerRabin() {
     <>
       <form className="panel" onSubmit={enviar}>
         <h3>Prueba de primalidad</h3>
+        <ComoUsar pasos={["Escribe n y las rondas k", "Presiona «Probar»", "Un testigo prueba que es compuesto"]} />
         <div className="rejilla">
           <label className="campo">
             Número n
@@ -194,6 +196,7 @@ function Quicksort() {
     <>
       <form className="panel" onSubmit={enviar}>
         <h3>Datos a ordenar</h3>
+        <ComoUsar pasos={["Genera o escribe la lista", "Ordena", "Compara las corridas con el determinista"]} />
         <div style={{ marginBottom: "0.9rem" }}>
           <Segmentado
             etiqueta="Origen de los datos"
@@ -354,6 +357,7 @@ function Benchmark() {
     <>
       <form className="panel" onSubmit={enviar}>
         <h3>Benchmark en vivo</h3>
+        <ComoUsar pasos={["Elige el compuesto y k máximo", "Ejecuta", "Mira cómo cae el error con k"]} />
         <p className="suave">
           <strong>Error contra k:</strong> se prueba un mismo número compuesto con Miller-Rabin muchas veces para
           cada número de rondas k y se cuenta cuántas veces dijo «probable primo». <strong>Tiempo contra N:</strong>{" "}

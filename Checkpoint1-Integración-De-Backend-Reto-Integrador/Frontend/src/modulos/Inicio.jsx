@@ -1,4 +1,5 @@
 import { INTEGRANTES } from "../datos.js";
+import ComoUsar from "../components/ComoUsar.jsx";
 
 const MODULOS = [
   {
@@ -48,6 +49,7 @@ export default function Inicio({ ir }) {
         </button>
       </div>
 
+      <ComoUsar pasos={["Elige un módulo arriba", "Usa el ejemplo cargado o escribe tus datos", "Presiona el botón y lee «¿Qué pasó y por qué?»"]} />
       <h3>Módulos del producto</h3>
       <div className="rejilla" style={{ marginBottom: "1.5rem" }}>
         {MODULOS.map((m) => (

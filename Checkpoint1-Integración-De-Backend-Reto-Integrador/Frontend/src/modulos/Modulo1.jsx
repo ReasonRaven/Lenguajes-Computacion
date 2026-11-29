@@ -9,6 +9,7 @@ import ListaInput, { Conjunto, mostrar } from "../components/ListaInput.jsx";
 import Segmentado from "../components/Segmentado.jsx";
 import TablaTransiciones, { automataDesdeEjemplo, tablaParaApi } from "../components/TablaTransiciones.jsx";
 import AutomataSVG, { recorridoDesdeTransiciones } from "../components/AutomataSVG.jsx";
+import ComoUsar from "../components/ComoUsar.jsx";
 
 export default function Modulo1() {
   const [vista, setVista] = useState("regex");
@@ -66,6 +67,7 @@ function Cadenas() {
     <div className="dos-columnas">
       <form className="panel" onSubmit={enviar}>
         <h3>Operación con cadenas</h3>
+        <ComoUsar pasos={["Elige la operación", "Escribe las cadenas", "Presiona «Calcular»"]} />
         <div style={{ marginBottom: "1rem" }}>
           <Segmentado
             etiqueta="Operación"
@@ -152,6 +154,7 @@ function Lenguajes() {
     <div className="dos-columnas">
       <form className="panel" onSubmit={enviar}>
         <h3>Operación con lenguajes</h3>
+        <ComoUsar pasos={["Elige la operación", "Escribe L (y M)", "Presiona «Calcular»"]} />
         <div style={{ marginBottom: "1rem" }}>
           <Segmentado etiqueta="Operación" valor={op} onChange={(v) => { setOp(v); setDatos(null); }} opciones={OPS_LENGUAJE} />
         </div>
@@ -256,6 +259,7 @@ function Automatas() {
           <h3 style={{ margin: 0 }}>Define tu autómata</h3>
           <Segmentado etiqueta="Tipo de autómata" valor={tipo} onChange={cambiarTipo} opciones={["AFD", "AFND", "AFND-ε"]} />
         </div>
+        <ComoUsar pasos={["Elige AFD, AFND o AFND-ε", "Edita la tabla y marca los finales", "Escribe cadenas y evalúa"]} />
         <p className="suave">
           Ejemplo cargado: {EJEMPLOS_AUTOMATAS[tipo].descripcion}{" "}
           <button type="button" className="btn chico" onClick={() => cargarEjemplo(tipo)}>
@@ -352,6 +356,7 @@ function Regex() {
     <>
       <form className="panel" onSubmit={enviar}>
         <h3>Expresión regular</h3>
+        <ComoUsar pasos={["Escribe una regex o elige un ejemplo", "Agrega cadenas de prueba", "Haz clic en una cadena para ver su recorrido"]} />
         <p className="suave">
           Operadores: <code>|</code> unión, <code>*</code> cero o más, <code>+</code> una o más, <code>?</code> opcional,
           paréntesis para agrupar y <code>ε</code> para la cadena vacía. La concatenación es implícita (<code>ab</code> = a·b).
