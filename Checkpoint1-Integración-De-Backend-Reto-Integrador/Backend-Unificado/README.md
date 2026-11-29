@@ -46,6 +46,7 @@ cada endpoint trae ejemplos listos para probar.
 | `/afd/evaluar` | Pertenencia de cadenas en un AFD | Act. 6 |
 | `/afnd/evaluar` | Pertenencia de cadenas en un AFND (con o sin λ) | Act. 6 |
 | `/afnd-e/evaluar` | El mismo evaluador, bajo el nombre AFND-ε: acepta transiciones `λ`, `ε`, `lambda` o `""` | Nuevo |
+| `/regex/convertir` | Expresión regular (`\|`, `*`, `+`, `?`, paréntesis, `ε`) → AFN-ε con la construcción de Thompson → AFD con la construcción de subconjuntos (con la tabla de pasos mover/clausura-ε). Evalúa cada cadena en el AFD, con su traza de configuraciones, y en el AFN-ε para comprobar que son equivalentes | Nuevo |
 
 ### Módulo 2: asistente de logística y optimización
 
@@ -72,7 +73,23 @@ O(n · n!), como contraste exponencial).
 |---|---|---|
 | `/benchmark/ordenamiento` | Ordena **la misma lista** con al menos 2 algoritmos. Recibe una lista propia (`datos`) o una generada (`n`, `distribucion`: aleatoria, ordenada, inversa o casi_ordenada, y `semilla`). Devuelve la lista ordenada y, por algoritmo, tiempo, memoria, comparaciones, intercambios, complejidad (mejor, promedio y peor caso), espacio, clase y un ranking | Nuevo |
 | `/benchmark/escalabilidad` | Mide cada algoritmo con varios tamaños de `n` y devuelve una serie por algoritmo, lista para la gráfica comparativa | Nuevo |
-| `/complejidad/peor-caso`, `/complejidad/mejor-caso` | Anota la complejidad Big-O o Big-Ω de un programa en Python, línea por línea | Act. 11 |
+| `/complejidad/peor-caso`, `/complejidad/mejor-caso` | Anota la complejidad Big-O o Big-Ω de un programa en Python, línea por línea (auditoría estática de bucles anidados con `ast`) | Act. 11 |
+| `/complejidad/tsp-empirico` | Prueba empírica P vs NP: para n = `n_min`…`n_max` (máx. 10) genera un grafo completo y resuelve el TSP por fuerza bruta O(n!) y con el vecino más cercano O(n²); devuelve tiempo, memoria, costos y el % de error del voraz | Nuevo |
+
+### Módulo 4: programación dinámica
+
+| Endpoint | Qué hace | Origen |
+|---|---|---|
+| `/varillas/resolver` | Corte de varillas: ingreso máximo por tabulación (bottom-up, O(n²), n ≤ 1000) con la reconstrucción exacta de los cortes (tablas r y s). Si n ≤ 22 también ejecuta la recursión ingenua O(2ⁿ) y compara llamadas, tiempo y memoria | Act. 15 |
+| `/varillas/escalabilidad` | Tiempo de ambos métodos para n = 1…`n_max` (≤ 22) | Act. 15 |
+
+### Módulo 5: algoritmos probabilísticos
+
+| Endpoint | Qué hace | Origen |
+|---|---|---|
+| `/probabilistas/miller-rabin` | Miller-Rabin (Monte Carlo) con `k` rondas de bases aleatorias y la traza de cada ronda; lo compara con una verificación exacta y reporta la cota 4⁻ᵏ y, para n ≤ 20 000, la fracción exacta de bases mentirosas | Act. 17 |
+| `/probabilistas/quicksort` | Quicksort aleatorizado (Las Vegas) con `repeticiones` corridas sobre la misma lista: todas correctas, tiempo y comparaciones variables. Lo contrasta con el quicksort de pivote fijo (O(n²) con datos ordenados, n ≤ 5000) | Nuevo |
+| `/probabilistas/benchmark` | Error empírico de Miller-Rabin contra k (comparado con el teórico y con 4⁻ᵏ) sobre un compuesto difícil, y tiempo contra N de Miller-Rabin y del quicksort aleatorizado | Act. 17 |
 
 Para que una petición no deje colgado al servidor hay límites: los algoritmos O(n²)
 aceptan hasta 3 000 elementos, `permutaciones` hasta 8 y los demás hasta 50 000. Si se
@@ -82,15 +99,19 @@ pasa un límite, la API responde 422 con el motivo.
 
 ```
 Backend-Unificado/
-├── main.py            # Crea la app y monta los routers de los 3 módulos
-├── schemas.py         # Esquemas Pydantic de grafos, comparación y benchmark
+├── main.py            # Crea la app, el middleware X-Simular-Sin-IA y los routers de los 5 módulos
+├── schemas.py         # Esquemas Pydantic de entrada y salida de todos los endpoints
 ├── core/              # Lógica pura (sin FastAPI)
 │   ├── explicaciones.py   # Capa de explicabilidad (teoría + plantillas de respaldo)
 │   ├── ia.py              # Cliente de Gemini que genera las explicaciones
 │   ├── bfs.py, dfs.py, hill_climbing.py, comparador.py   # Nuevos (módulo 2)
 │   ├── ordenamiento.py    # Nuevo (módulo 3)
+│   ├── regex.py           # Thompson + subconjuntos (módulo 1)
+│   ├── varillas.py        # Corte de varillas (módulo 4)
+│   ├── probabilistas.py   # Miller-Rabin y quicksort aleatorizado (módulo 5)
+│   ├── metricas.py        # perf_counter (ms) + tracemalloc (KB)
 │   └── ...                # Código de las actividades 3, 6, 11, 12 y 13
-├── routers/           # Endpoints HTTP (benchmark.py es nuevo)
+├── routers/           # Endpoints HTTP (un router por tema)
 ├── img/               # Requerimientos del reto
 ├── .env.example       # Plantilla de variables de entorno (API Key de Gemini)
 ├── requirements.txt
@@ -137,3 +158,16 @@ respuesta usa la plantilla predefinida, `explicacion_ia` vale `false` y se regis
 aviso en la consola de `uvicorn`. Cada petición hace **una sola** llamada al modelo,
 incluso cuando hay una explicación por cadena o por algoritmo, así que las respuestas
 tardan uno o dos segundos más.
+
+### Simular la desconexión del LLM
+
+Para demostrar el respaldo sin quitar la key ni la red, cualquier petición puede mandar el
+header `X-Simular-Sin-IA: 1`. El middleware de `main.py` lo detecta y, durante esa
+petición, `core/ia.py` actúa como si la API no respondiera: todas las explicaciones salen
+de las plantillas deterministas y `explicacion_ia` vale `false`. En el frontend lo activa
+el interruptor **«Simular caída de la IA»** del encabezado.
+
+```bash
+curl -X POST localhost:8000/varillas/resolver -H 'content-type: application/json' \
+     -H 'X-Simular-Sin-IA: 1' -d '{"precios": [1, 5, 8, 9], "n": 4}'
+```

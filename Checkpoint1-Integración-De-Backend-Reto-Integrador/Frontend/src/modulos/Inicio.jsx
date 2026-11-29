@@ -3,21 +3,33 @@ import { INTEGRANTES } from "../datos.js";
 const MODULOS = [
   {
     id: "modulo1",
-    titulo: "1. Traductor de lenguajes y verificador de reglas",
-    temas: ["Operaciones con cadenas", "Operaciones con lenguajes", "AFD", "AFND", "AFND-ε"],
-    texto: "Escribe cadenas o lenguajes y aplica operaciones, o define un autómata y descubre qué palabras acepta.",
+    titulo: "1. Autómatas y lenguajes",
+    temas: ["Regex → AFN-ε (Thompson) → AFD (subconjuntos)", "AFD, AFND y AFND-ε con traza de estados", "Operaciones con cadenas y lenguajes"],
+    texto: "Convierte una expresión regular en autómata, dibújalo y prueba qué cadenas acepta.",
   },
   {
     id: "modulo2",
-    titulo: "2. Asistente de logística y optimización",
-    temas: ["BFS", "DFS", "Hill-Climbing", "Voraz, A* y Dijkstra", "Agente viajero (P vs NP)"],
+    titulo: "2. Grafos: logística y optimización",
+    temas: ["A*, Dijkstra, BFS y DFS en vivo", "Costo, tiempo (ms) y memoria (KB)", "Hill-Climbing y búsqueda voraz"],
     texto: "Describe un grafo, elige origen y destino, y compara las rutas que encuentra cada algoritmo.",
   },
   {
     id: "modulo3",
-    titulo: "3. Auditoría de escalabilidad y benchmark",
-    temas: ["Algoritmos de ordenamiento", "Clases P, NP y NSPACE", "Crecimiento con n", "Analizador de complejidad"],
-    texto: "Ordena los mismos datos con varios algoritmos y mide tiempo y memoria para ver cómo escalan.",
+    titulo: "3. Complejidad y P vs NP",
+    temas: ["Auditoría estática de bucles (ast)", "TSP exacto O(n!) vs voraz O(n²)", "Benchmark de ordenamientos"],
+    texto: "Analiza la complejidad de un programa y comprueba empíricamente cuánto cuesta un problema NP-difícil.",
+  },
+  {
+    id: "modulo4",
+    titulo: "4. Programación dinámica",
+    temas: ["Corte de varillas", "Tabulación O(n²) vs recursión O(2ⁿ)", "Reconstrucción exacta de los cortes"],
+    texto: "Encuentra la mejor forma de cortar una varilla y mira por qué guardar subproblemas cambia todo.",
+  },
+  {
+    id: "modulo5",
+    titulo: "5. Algoritmos probabilísticos",
+    temas: ["Miller-Rabin (Monte Carlo, k rondas)", "Quicksort aleatorizado (Las Vegas)", "Error contra k y tiempo contra N"],
+    texto: "Compara un algoritmo que puede equivocarse con uno cuyo tiempo es lo único aleatorio.",
   },
 ];
 
@@ -28,7 +40,7 @@ export default function Inicio({ ir }) {
         <h2>Experimenta con la teoría de la computación</h2>
         <p>
           Una herramienta para estudiantes de nuevo ingreso: prueba autómatas, optimiza rutas y
-          compara la complejidad de algoritmos. Cada resultado viene con una explicación del proceso
+          compara la complejidad de algoritmos exactos, dinámicos y probabilísticos. Cada resultado viene con una explicación del proceso
           y de la teoría que lo sustenta.
         </p>
         <button className="btn primario" onClick={() => ir("modulo1")}>
@@ -58,15 +70,15 @@ export default function Inicio({ ir }) {
       <div className="rejilla" style={{ marginBottom: "1.5rem" }}>
         <div className="capa backend">
           <h4>Cómputo determinista (backend)</h4>
-          <p>FastAPI con los algoritmos de las actividades 3, 6, 11, 12 y 13, más BFS, DFS, Hill-Climbing y el benchmark.</p>
+          <p>FastAPI con controladores REST independientes, esquemas Pydantic y métricas reales: ast, perf_counter (ms) y tracemalloc (KB).</p>
         </div>
         <div className="capa interpretacion">
           <h4>Capa de interpretación y explicabilidad</h4>
-          <p>Cada respuesta incluye una explicación: qué pasó con tus datos y la base teórica.</p>
+          <p>Un LLM traduce la traza JSON de cada resultado a una explicación; si no responde, se usan plantillas deterministas (puedes simularlo con el interruptor del encabezado).</p>
         </div>
         <div className="capa frontend">
           <h4>Interfaz gráfica (frontend)</h4>
-          <p>Esta aplicación en React: formularios, grafos, tablas comparativas y gráficas.</p>
+          <p>Esta aplicación en React: diagramas de autómatas y grafos, tablas comparativas y gráficas de tiempo y error.</p>
         </div>
       </div>
 

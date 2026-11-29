@@ -1,26 +1,12 @@
 from fastapi import APIRouter
-from pydantic import BaseModel
 
 from core import cadenas_ops, explicaciones
+from schemas import CadenaResponse, ConcatenarRequest, PotenciaRequest, UnirRequest
 
 router = APIRouter(prefix="/cadenas", tags=["Módulo 1 · Lenguajes y autómatas"])
 
 
-class ConcatenarRequest(BaseModel):
-    a: str
-    b: str
-
-
-class UnirRequest(BaseModel):
-    cadenas: list[str]
-
-
-class PotenciaRequest(BaseModel):
-    cadena: str
-    n: int
-
-
-@router.post("/concatenar")
+@router.post("/concatenar", response_model=CadenaResponse)
 def concatenar(body: ConcatenarRequest) -> dict:
     resultado = cadenas_ops.concatenar(body.a, body.b)
     return {
@@ -29,7 +15,7 @@ def concatenar(body: ConcatenarRequest) -> dict:
     }
 
 
-@router.post("/unir")
+@router.post("/unir", response_model=CadenaResponse)
 def unir(body: UnirRequest) -> dict:
     resultado = cadenas_ops.unir(body.cadenas)
     return {
@@ -38,7 +24,7 @@ def unir(body: UnirRequest) -> dict:
     }
 
 
-@router.post("/potencia")
+@router.post("/potencia", response_model=CadenaResponse)
 def potencia(body: PotenciaRequest) -> dict:
     resultado = cadenas_ops.potencia(body.cadena, body.n)
     return {

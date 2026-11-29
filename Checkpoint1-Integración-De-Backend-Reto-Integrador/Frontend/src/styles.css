@@ -641,3 +641,49 @@ pre.codigo {
   .panel { padding: 1rem; }
   .hero { padding: 1.25rem; }
 }
+
+/* Diagrama de autómatas */
+.automata-scroll { overflow-x: auto; border-radius: 10px; background: var(--panel-2); }
+.automata-svg { width: 100%; height: auto; display: block; }
+.automata-svg .aut-arista { stroke: var(--texto-suave); stroke-width: 1.6; fill: none; stroke-opacity: 0.75; }
+.automata-svg .aut-arista.epsilon { stroke-dasharray: 5 4; }
+.automata-svg .aut-arista.activa { stroke: var(--ruta); stroke-width: 3; stroke-opacity: 1; }
+.automata-svg .aut-etiqueta { fill: var(--texto); font-size: 13px; font-family: var(--mono); paint-order: stroke; stroke: var(--panel-2); stroke-width: 4px; }
+.automata-svg .aut-etiqueta.activa { fill: var(--ruta); font-weight: 700; }
+.automata-svg .aut-estado circle { fill: var(--panel); stroke: var(--texto-suave); stroke-width: 2; }
+.automata-svg .aut-estado circle.doble { fill: none; }
+.automata-svg .aut-estado.visitado circle { stroke: var(--ruta); }
+.automata-svg .aut-estado.actual > circle:first-child { fill: color-mix(in srgb, var(--ruta) 22%, var(--panel)); stroke-width: 3; }
+.automata-svg .aut-estado text { fill: var(--texto); font-size: 12px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+
+.tarjeta.seleccionable { cursor: pointer; }
+.tarjeta.seleccionada { outline: 3px solid var(--ruta); outline-offset: 1px; }
+
+/* Interruptor "simular caída de IA" */
+.interruptor {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  color: var(--texto-suave);
+  cursor: pointer;
+  user-select: none;
+}
+.interruptor input { appearance: none; width: 34px; height: 20px; border-radius: 999px; background: var(--borde); position: relative; cursor: pointer; transition: background 0.2s; margin: 0; }
+.interruptor input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--panel); transition: transform 0.2s; }
+.interruptor input:checked { background: var(--mal); }
+.interruptor input:checked::after { transform: translateX(14px); }
+.interruptor.activo { color: var(--mal); font-weight: 600; }
+.aviso-ia { background: var(--mal-bg); color: var(--mal); text-align: center; font-size: 0.85rem; padding: 0.35rem 1rem; }
+
+/* Métricas y varilla */
+.metricas { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.6rem; margin: 0.75rem 0; }
+.metrica { background: var(--panel-2); border-radius: 10px; padding: 0.6rem 0.8rem; }
+.metrica small { display: block; color: var(--texto-suave); font-size: 0.78rem; }
+.metrica strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.varilla { display: flex; height: 44px; border-radius: 8px; overflow: hidden; border: 2px solid var(--texto-suave); margin: 0.5rem 0 0.25rem; }
+.varilla > div { display: grid; place-items: center; font-weight: 700; font-size: 0.85rem; color: #1d2333; border-right: 2px solid var(--panel); min-width: 0; overflow: hidden; }
+.varilla > div:last-child { border-right: 0; }
+.secuencia { display: flex; flex-wrap: wrap; gap: 0.3rem; font-family: var(--mono); font-size: 0.8rem; }
+.secuencia span { background: var(--panel-2); border-radius: 6px; padding: 0.1rem 0.4rem; }
+.secuencia span.clave { background: var(--ok-bg); color: var(--ok); font-weight: 700; }

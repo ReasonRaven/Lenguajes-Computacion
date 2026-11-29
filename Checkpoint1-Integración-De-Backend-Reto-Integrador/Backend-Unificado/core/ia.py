@@ -11,11 +11,17 @@ entorno (ver `.env.example`):
 
 Si falta la key o la llamada falla, las funciones devuelven `None` y quien las
 llama usa la plantilla de respaldo.
+
+Para demostrar el respaldo sin desconectar la red, una petición puede mandar el
+header `X-Simular-Sin-IA: 1` (lo activa el middleware de `main.py`): durante esa
+petición se simula que la API no responde y se usan las plantillas.
 """
 
 import json
 import logging
 import os
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 log = logging.getLogger(__name__)
 
@@ -34,6 +40,19 @@ SISTEMA = (
 )
 
 _cliente = None
+
+# Activo durante una petición que pidió simular la caída del LLM.
+_simular_caida: ContextVar[bool] = ContextVar("simular_caida_ia", default=False)
+
+
+@contextmanager
+def simular_caida(activa: bool = True):
+    """Mientras dura el bloque, `_completar` se comporta como si la API no respondiera."""
+    token = _simular_caida.set(activa)
+    try:
+        yield
+    finally:
+        _simular_caida.reset(token)
 
 
 def _obtener_cliente():
@@ -80,6 +99,9 @@ def _mensaje(tarea: str, datos: dict, teoria: str) -> str:
 
 
 def _completar(contenido: str, **opciones) -> str | None:
+    if _simular_caida.get():
+        log.info("Caída del LLM simulada: se usa la plantilla de respaldo.")
+        return None
     try:
         cliente = _obtener_cliente()
         if cliente is None:

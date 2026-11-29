@@ -79,6 +79,34 @@ TEORIA: dict[str, str] = {
     "no determinista resuelve con f(n) de memoria. Ordenar está en P (O(n log n)) y en "
     "espacio O(n), así que también está en NP y en NSPACE(n). Verificar que una lista "
     "está ordenada toma O(n).",
+    "tsp_empirico": "El TSP es NP-difícil: no se conoce un algoritmo polinomial exacto. La "
+    "fuerza bruta prueba los (n − 1)! ciclos, así que pasar de n a n + 1 nodos multiplica el "
+    "trabajo por n. El vecino más cercano es O(n²): escala bien, pero su ciclo puede ser más "
+    "caro que el óptimo. Es el intercambio típico de P vs NP: exactitud contra tiempo.",
+    # Módulo 1: expresiones regulares
+    "regex": "Por el teorema de Kleene, toda expresión regular describe un lenguaje que "
+    "reconoce un autómata finito. La construcción de Thompson arma un AFN-ε con fragmentos "
+    "de dos estados por literal unidos con transiciones ε (concatenación, unión y cerradura). "
+    "La construcción de subconjuntos lo convierte en un AFD equivalente: cada estado del AFD "
+    "es un conjunto de estados del AFN-ε, D₀ = clausura-ε(q₀) y δ(D, a) = "
+    "clausura-ε(mover(D, a)). Un estado del AFD es final si contiene un final del AFN-ε.",
+    # Módulo 4: programación dinámica
+    "varillas": "El corte de varillas tiene subestructura óptima: r(n) = max(p[i] + r(n − i)). "
+    "La recursión ingenua recalcula los mismos subproblemas y hace 2ⁿ llamadas, O(2ⁿ). La "
+    "programación dinámica por tabulación resuelve cada longitud una sola vez de menor a "
+    "mayor: n(n + 1)/2 evaluaciones, O(n²). La tabla s guarda el primer corte óptimo de cada "
+    "longitud y permite reconstruir los cortes exactos.",
+    # Módulo 5: algoritmos probabilísticos
+    "miller_rabin": "Miller-Rabin es un algoritmo Monte Carlo: su tiempo es fijo, O(k log³ n), "
+    "pero puede equivocarse. Escribe n − 1 = d·2ˢ y para una base a revisa la secuencia a^d, "
+    "a^(2d), …, a^(2ˢ⁻¹d) mod n. Si n es primo, esa secuencia empieza en 1 o pasa por n − 1. "
+    "Si no lo hace, a es testigo y n es compuesto con certeza. Si n es compuesto, a lo más 1/4 "
+    "de las bases mienten, así que con k rondas independientes el error es ≤ 4⁻ᵏ.",
+    "quicksort_lv": "Quicksort aleatorizado es un algoritmo Las Vegas: su respuesta siempre es "
+    "correcta y lo aleatorio es el tiempo. Al escoger el pivote al azar, ninguna entrada fija "
+    "provoca su peor caso: el número esperado de comparaciones es ~1.39 n log₂ n, O(n log n). "
+    "El quicksort determinista con el primer elemento como pivote cae en O(n²) con datos ya "
+    "ordenados.",
 }
 
 
@@ -384,4 +412,203 @@ def escalabilidad(
         "esperado por su complejidad.",
         {"distribucion": distribucion, "nombres": nombres, "series": series},
         f"{_TEORIA_ESCALABILIDAD} {TEORIA['clases']}",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Módulo 1: expresión regular -> AFN-ε -> AFD
+# ---------------------------------------------------------------------------
+
+
+def regex(resultado: dict) -> dict:
+    afn, dfa = resultado["afn_e"], resultado["afd"]
+    aceptadas = [_cadena(r["cadena"]) for r in resultado["resultados"] if r["aceptada"]]
+    rechazadas = [_cadena(r["cadena"]) for r in resultado["resultados"] if not r["aceptada"]]
+    respaldo = (
+        f"La expresión {resultado['regex']} en notación postfija es {afn['postfija']}. "
+        f"Thompson generó un AFN-ε de {len(afn['estados'])} estados y la construcción de "
+        f"subconjuntos lo redujo a un AFD de {len(dfa['estados'])} estados "
+        f"(finales: {', '.join(dfa['estados_finales']) or 'ninguno'}). "
+    )
+    if resultado["resultados"]:
+        respaldo += (
+            f"Aceptadas: {', '.join(aceptadas) or 'ninguna'}; "
+            f"rechazadas: {', '.join(rechazadas) or 'ninguna'}. "
+        )
+    return _explicar(
+        respaldo + TEORIA["regex"],
+        "Explica cómo se convirtió la expresión regular en un AFN-ε (Thompson) y después en "
+        "un AFD (subconjuntos), cuántos estados tiene cada uno y por qué cada cadena se "
+        "aceptó o se rechazó según la traza de estados del AFD. La cadena vacía \"\" es λ.",
+        {
+            "regex": resultado["regex"],
+            "postfija": afn["postfija"],
+            "estados_afn_e": len(afn["estados"]),
+            "estados_afd": len(dfa["estados"]),
+            "conjuntos_afd": dfa["conjuntos"],
+            "finales_afd": dfa["estados_finales"],
+            "resultados": [
+                {k: r[k] for k in ("cadena", "aceptada", "traza_afd", "motivo")}
+                for r in resultado["resultados"]
+            ],
+        },
+        TEORIA["regex"],
+    )
+
+
+# ---------------------------------------------------------------------------
+# Módulo 3: TSP empírico
+# ---------------------------------------------------------------------------
+
+
+def tsp_empirico(puntos: list[dict]) -> dict:
+    primero, ultimo = puntos[0], puntos[-1]
+    peor = max(puntos, key=lambda p: p["error_voraz_pct"])
+    factor = (
+        ultimo["fuerza_bruta_ms"] / primero["fuerza_bruta_ms"]
+        if primero["fuerza_bruta_ms"] > 0
+        else None
+    )
+    respaldo = (
+        f"De n = {primero['n']} a n = {ultimo['n']} el TSP por fuerza bruta pasó de "
+        f"{primero['fuerza_bruta_ms']:g} ms a {ultimo['fuerza_bruta_ms']:g} ms"
+        + (f" (×{factor:,.0f})" if factor else "")
+        + f", mientras el voraz pasó de {primero['voraz_ms']:g} ms a {ultimo['voraz_ms']:g} ms. "
+        f"El voraz se alejó del óptimo hasta un {peor['error_voraz_pct']:g} % (n = {peor['n']}). "
+        + TEORIA["tsp_empirico"]
+    )
+    return _explicar(
+        respaldo,
+        "Explica la prueba empírica del TSP: cómo creció el tiempo de la fuerza bruta O(n!) "
+        "frente al voraz O(n²) al aumentar n y cuánto se alejó el voraz del óptimo.",
+        {"puntos": puntos},
+        TEORIA["tsp_empirico"],
+    )
+
+
+# ---------------------------------------------------------------------------
+# Módulo 4: corte de varillas
+# ---------------------------------------------------------------------------
+
+
+def varillas(resultado: dict) -> dict:
+    tab, rec = resultado["tabulado"], resultado["recursivo"]
+    respaldo = (
+        f"Para una varilla de longitud {resultado['n']} el ingreso máximo es "
+        f"{resultado['ingreso_maximo']:g}, cortándola en {resultado['cortes'] or '[]'}. "
+        f"La tabulación hizo {tab['operaciones']} evaluaciones en {tab['tiempo_ms']:g} ms. "
+    )
+    if rec["ejecutado"]:
+        respaldo += (
+            f"La recursión ingenua hizo {rec['llamadas']} llamadas en {rec['tiempo_ms']:g} ms "
+            f"y llegó al mismo ingreso. "
+        )
+    else:
+        respaldo += f"La recursión ingenua se omitió: {rec['motivo']} "
+    return _explicar(
+        respaldo + TEORIA["varillas"],
+        "Explica el resultado del corte de varillas: qué cortes dan el ingreso máximo, cómo "
+        "se reconstruyeron con la tabla s y por qué la tabulación hace muchas menos "
+        "operaciones que la recursión ingenua.",
+        {
+            "n": resultado["n"],
+            "precios": resultado["precios"],
+            "ingreso_maximo": resultado["ingreso_maximo"],
+            "cortes": resultado["cortes"],
+            "reconstruccion": resultado["reconstruccion"],
+            "tabulado": {k: tab[k] for k in ("operaciones", "tiempo_ms", "memoria_kb")},
+            "recursivo": rec,
+        },
+        TEORIA["varillas"],
+    )
+
+
+def varillas_escalabilidad(puntos: list[dict]) -> dict:
+    con_rec = [p for p in puntos if p["recursivo_ms"] is not None]
+    primero, ultimo = con_rec[0], con_rec[-1]
+    respaldo = (
+        f"De n = {primero['n']} a n = {ultimo['n']} la recursión pasó de "
+        f"{primero['llamadas']} a {ultimo['llamadas']} llamadas ({primero['recursivo_ms']:g} → "
+        f"{ultimo['recursivo_ms']:g} ms) y la tabulación de {primero['operaciones']} a "
+        f"{ultimo['operaciones']} evaluaciones ({primero['tabulado_ms']:g} → "
+        f"{ultimo['tabulado_ms']:g} ms). " + TEORIA["varillas"]
+    )
+    return _explicar(
+        respaldo,
+        "Explica cómo creció el tiempo de la recursión ingenua O(2ⁿ) frente a la tabulación "
+        "O(n²) en el corte de varillas al aumentar n, usando las cifras medidas.",
+        {"puntos": puntos},
+        TEORIA["varillas"],
+    )
+
+
+# ---------------------------------------------------------------------------
+# Módulo 5: algoritmos probabilísticos
+# ---------------------------------------------------------------------------
+
+
+def miller_rabin(resultado: dict) -> dict:
+    respaldo = f"{resultado['motivo']} "
+    if resultado["correcto"] is not None:
+        respaldo += (
+            "La verificación exacta coincide con la respuesta. "
+            if resultado["correcto"]
+            else "La verificación exacta indica que la respuesta es incorrecta: ocurrió el "
+            "error de un solo lado de Monte Carlo (todas las bases fueron mentirosas). "
+        )
+    return _explicar(
+        respaldo + TEORIA["miller_rabin"],
+        "Explica la prueba de primalidad Miller-Rabin que se acaba de ejecutar: cómo se "
+        "descompuso n − 1, qué pasó en cada ronda con su base aleatoria y qué tan confiable "
+        "es la respuesta con ese número de rondas k.",
+        resultado,
+        TEORIA["miller_rabin"],
+    )
+
+
+def quicksort_lv(resultado: dict) -> dict:
+    lv = resultado["aleatorizado"]
+    respaldo = (
+        f"Se ordenaron {resultado['n']} elementos ({resultado['distribucion']}) "
+        f"{len(lv['corridas'])} veces con pivote aleatorio: todas las corridas dieron la "
+        f"lista correcta, pero el tiempo varió entre {lv['tiempo_min_ms']:g} y "
+        f"{lv['tiempo_max_ms']:g} ms y las comparaciones entre {lv['comparaciones_min']} y "
+        f"{lv['comparaciones_max']}. "
+    )
+    det = resultado["determinista"]
+    if det is not None:
+        respaldo += (
+            f"El quicksort determinista hizo {det['comparaciones']} comparaciones "
+            f"({det['tiempo_ms']:g} ms) con profundidad {det['profundidad']}. "
+        )
+    return _explicar(
+        respaldo + TEORIA["quicksort_lv"],
+        "Explica por qué el quicksort aleatorizado es un algoritmo Las Vegas: todas las "
+        "corridas son correctas, pero su tiempo y comparaciones varían; compáralo con el "
+        "quicksort determinista con esos mismos datos.",
+        resultado,
+        TEORIA["quicksort_lv"],
+    )
+
+
+def probabilistas_benchmark(resultado: dict) -> dict:
+    error = resultado["error_vs_k"]
+    tiempos = resultado["tiempo_vs_n"]
+    k1 = error[0]
+    respaldo = (
+        f"Con el compuesto {resultado['compuesto']} (fracción exacta de bases mentirosas "
+        f"{resultado['fraccion_mentirosos']:.4f}) Miller-Rabin falló en "
+        f"{k1['error_empirico']:.4f} de los ensayos con k = 1; el error teórico es "
+        f"{k1['error_teorico']:.4g} y la cota 4⁻ᵏ = {k1['cota']:.4g}. Al subir k el error cae "
+        f"exponencialmente. En tiempo, con N = {tiempos[-1]['n']} Miller-Rabin tardó "
+        f"{tiempos[-1]['miller_rabin_ms']:g} ms y el quicksort Las Vegas "
+        f"{tiempos[-1]['quicksort_prom_ms']:g} ms en promedio (siempre correcto). "
+    )
+    return _explicar(
+        respaldo + TEORIA["miller_rabin"] + " " + TEORIA["quicksort_lv"],
+        "Explica el benchmark Monte Carlo vs Las Vegas: cómo baja el error de Miller-Rabin "
+        "al aumentar las rondas k comparado con la cota 4⁻ᵏ, y cómo crecen los tiempos de "
+        "Miller-Rabin y del quicksort aleatorizado con N.",
+        resultado,
+        TEORIA["miller_rabin"] + " " + TEORIA["quicksort_lv"],
     )

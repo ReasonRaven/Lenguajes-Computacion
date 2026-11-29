@@ -5,7 +5,7 @@ adyacencia o vector de aristas) y se valida por completo antes de llegar a los
 algoritmos: si algo no cuadra, FastAPI responde 422 con el motivo.
 """
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi.openapi.models import Example
 from pydantic import BaseModel, Field, PrivateAttr, model_validator
@@ -685,3 +685,512 @@ EJEMPLOS_ESCALABILIDAD = {
         },
     ),
 }
+
+
+# ---------------------------------------------------------------------------
+# Módulo 1: expresión regular -> AFN-ε -> AFD
+# ---------------------------------------------------------------------------
+
+TablaTransicion = dict[str, dict[str, list[str]]]
+
+
+class RegexRequest(BaseModel):
+    regex: str = Field(
+        ...,
+        min_length=1,
+        max_length=120,
+        description="Expresión regular: literales, | * + ? ( ) y ε/λ para la cadena vacía. "
+        "Con \\ se escapa un operador.",
+        examples=["(a|b)*abb"],
+    )
+    cadenas: list[str] = Field(
+        default_factory=list,
+        max_length=50,
+        description="Cadenas a probar en el AFD resultante (\"\" es λ).",
+        examples=[["abb", "aabb", "ab", ""]],
+    )
+
+    @model_validator(mode="after")
+    def validar_cadenas(self) -> "RegexRequest":
+        if any(len(c) > 200 for c in self.cadenas):
+            raise ValueError("Cada cadena puede tener a lo más 200 símbolos.")
+        return self
+
+
+class AFNEpsilon(BaseModel):
+    infija: str = Field(..., description="La regex con la concatenación explícita (·).")
+    postfija: str = Field(..., description="Notación postfija (shunting-yard).")
+    tabla: TablaTransicion = Field(..., description="Transiciones; la columna λ son las ε.")
+    estados: list[str]
+    alfabeto: list[str]
+    estado_inicial: str
+    estados_finales: list[str]
+    pasos: list[str] = Field(..., description="Fragmentos creados por Thompson, en orden.")
+
+
+class PasoSubconjuntos(BaseModel):
+    desde: str
+    simbolo: str
+    mover: str = Field(..., description="mover(D, a): estados alcanzados leyendo el símbolo.")
+    clausura: str = Field(..., description="clausura-ε de mover(D, a).")
+    hacia: str | None = Field(..., description="Estado del AFD destino; null si es ∅.")
+    nuevo: bool = Field(..., description="True si ese conjunto se descubrió en este paso.")
+
+
+class AFDConvertido(BaseModel):
+    tabla: TablaTransicion
+    estados: list[str]
+    alfabeto: list[str]
+    estado_inicial: str
+    estados_finales: list[str]
+    conjuntos: dict[str, list[str]] = Field(
+        ..., description="Estado del AFD -> conjunto de estados del AFN-ε que representa."
+    )
+    pasos: list[PasoSubconjuntos]
+
+
+class ResultadoRegex(BaseModel):
+    cadena: str
+    cadena_mostrada: str
+    aceptada: bool
+    coinciden: bool = Field(..., description="El AFN-ε y el AFD dieron la misma respuesta.")
+    recorrido_afd: list[str] = Field(..., description="Estados del AFD visitados, en orden.")
+    traza_afd: str = Field(..., description="Configuraciones (q, w) ⊢ (q', w') en el AFD.")
+    transiciones_afd: list[str]
+    traza_afn: str = Field(..., description="Conjuntos de estados del AFN-ε en cada paso.")
+    camino_afn: str | None
+    motivo: str
+
+
+class RegexResponse(BaseModel):
+    regex: str
+    afn_e: AFNEpsilon
+    afd: AFDConvertido
+    resultados: list[ResultadoRegex]
+    tiempo_ms: float = Field(..., description="Tiempo de la conversión completa (perf_counter).")
+    memoria_kb: float = Field(..., description="Pico de memoria de la conversión (tracemalloc).")
+    explicacion: str
+    explicacion_ia: bool = False
+
+
+# ---------------------------------------------------------------------------
+# Módulo 3: prueba empírica del TSP (P vs NP)
+# ---------------------------------------------------------------------------
+
+
+class TSPEmpiricoRequest(BaseModel):
+    n_min: int = Field(4, ge=3, le=10, description="Primer número de ciudades.")
+    n_max: int = Field(9, ge=3, le=10, description="Último número de ciudades (máx. 10: O(n!)).")
+    semilla: int | None = Field(0, description="Semilla para que los grafos sean reproducibles.")
+
+    @model_validator(mode="after")
+    def validar_rango(self) -> "TSPEmpiricoRequest":
+        if self.n_min > self.n_max:
+            raise ValueError("n_min no puede ser mayor que n_max.")
+        return self
+
+
+class PuntoTSP(BaseModel):
+    n: int
+    permutaciones: int = Field(..., description="Ciclos evaluados por la fuerza bruta: (n − 1)!.")
+    fuerza_bruta_ms: float
+    fuerza_bruta_kb: float
+    voraz_ms: float
+    voraz_kb: float
+    costo_optimo: float
+    costo_voraz: float | None
+    error_voraz_pct: float = Field(..., description="(voraz − óptimo) / óptimo · 100.")
+    ruta_optima: list[str]
+    ruta_voraz: list[str]
+
+
+class TSPEmpiricoResponse(BaseModel):
+    fuerza_bruta: dict[str, str]
+    voraz: dict[str, str]
+    puntos: list[PuntoTSP]
+    explicacion: str
+    explicacion_ia: bool = False
+
+
+# ---------------------------------------------------------------------------
+# Módulo 4: corte de varillas
+# ---------------------------------------------------------------------------
+
+
+class VarillaRequest(BaseModel):
+    precios: list[float] = Field(
+        ...,
+        min_length=1,
+        max_length=1000,
+        description="precios[i] es el precio de un trozo de longitud i + 1. Longitudes sin "
+        "precio valen 0.",
+        examples=[[1, 5, 8, 9, 10, 17, 17, 20, 24, 30]],
+    )
+    n: int = Field(..., ge=0, le=1000, description="Longitud de la varilla.", examples=[10])
+
+    @model_validator(mode="after")
+    def validar_precios(self) -> "VarillaRequest":
+        if any(p < 0 for p in self.precios):
+            raise ValueError("Los precios no pueden ser negativos.")
+        return self
+
+
+class MetodoVarilla(BaseModel):
+    algoritmo: str
+    complejidad: str
+    ejecutado: bool = True
+    ingreso: float | None = None
+    llamadas: int | None = Field(None, description="Llamadas recursivas (solo recursión).")
+    operaciones: int | None = Field(None, description="Evaluaciones p[i] + r[j − i] (tabulación).")
+    tiempo_ms: float | None = None
+    memoria_kb: float | None = None
+    motivo: str | None = None
+
+
+class VarillaResponse(BaseModel):
+    n: int
+    precios: list[float]
+    ingreso_maximo: float
+    cortes: list[int] = Field(..., description="Tamaños de los trozos del corte óptimo.")
+    reconstruccion: list[str] = Field(..., description="Pasos para reconstruir los cortes con s.")
+    tabla_r: list[float] = Field(..., description="r[j]: ingreso máximo para longitud j.")
+    tabla_s: list[int] = Field(..., description="s[j]: primer corte óptimo para longitud j.")
+    tabulado: MetodoVarilla
+    recursivo: MetodoVarilla
+    coinciden: bool | None = Field(..., description="null si la recursión se omitió.")
+    explicacion: str
+    explicacion_ia: bool = False
+
+
+class VarillaEscalabilidadRequest(BaseModel):
+    precios: list[float] = Field(
+        default_factory=lambda: [1, 5, 8, 9, 10, 17, 17, 20, 24, 30],
+        min_length=1,
+        max_length=1000,
+    )
+    n_max: int = Field(20, ge=2, le=22, description="Mayor longitud medida (la recursión es O(2ⁿ)).")
+
+    @model_validator(mode="after")
+    def validar_precios(self) -> "VarillaEscalabilidadRequest":
+        if any(p < 0 for p in self.precios):
+            raise ValueError("Los precios no pueden ser negativos.")
+        return self
+
+
+class PuntoVarilla(BaseModel):
+    n: int
+    recursivo_ms: float | None
+    llamadas: int | None
+    tabulado_ms: float
+    operaciones: int
+
+
+class VarillaEscalabilidadResponse(BaseModel):
+    puntos: list[PuntoVarilla]
+    explicacion: str
+    explicacion_ia: bool = False
+
+
+# ---------------------------------------------------------------------------
+# Módulo 5: algoritmos probabilísticos
+# ---------------------------------------------------------------------------
+
+MAX_ENTERO_JS = 9_007_199_254_740_991  # 2⁵³ − 1: mayor entero exacto en JavaScript
+
+
+class MillerRabinRequest(BaseModel):
+    n: int = Field(..., ge=0, le=MAX_ENTERO_JS, description="Número a probar.", examples=[561])
+    k: int = Field(5, ge=1, le=64, description="Rondas (bases aleatorias independientes).")
+    semilla: int | None = Field(None, description="Semilla de las bases; null = aleatoria.")
+
+
+class RondaMR(BaseModel):
+    ronda: int
+    base: int
+    secuencia: list[int] = Field(..., description="a^d, a^(2d), … mod n calculados.")
+    pasa: bool = Field(..., description="False: la base es testigo de que n es compuesto.")
+
+
+class MillerRabinResponse(BaseModel):
+    n: int
+    k: int
+    algoritmo: str
+    tipo: str
+    complejidad: str
+    probable_primo: bool
+    d: int | None
+    s: int | None
+    rondas: list[RondaMR]
+    motivo: str
+    es_primo_real: bool = Field(..., description="Verificación exacta (MR determinista).")
+    correcto: bool | None
+    cota_error: float = Field(..., description="4⁻ᵏ: cota de la probabilidad de error.")
+    fraccion_mentirosos: float | None = Field(
+        None, description="Fracción exacta de bases mentirosas (solo compuestos impares ≤ 20 000)."
+    )
+    tiempo_ms: float
+    memoria_kb: float
+    explicacion: str
+    explicacion_ia: bool = False
+
+
+class QuicksortRequest(BaseModel):
+    datos: list[int | float] | None = Field(
+        None, max_length=50_000, description="Datos a ordenar; si no vienen se generan con n."
+    )
+    n: int = Field(2000, ge=1, le=50_000)
+    distribucion: Literal["aleatoria", "ordenada", "inversa", "casi_ordenada"] = "ordenada"
+    repeticiones: int = Field(10, ge=2, le=30, description="Corridas del quicksort aleatorizado.")
+    semilla: int | None = None
+
+
+class CorridaLV(BaseModel):
+    corrida: int
+    tiempo_ms: float
+    memoria_kb: float
+    comparaciones: int
+    profundidad: int
+    correcto: bool
+
+
+class ParticionQS(BaseModel):
+    nivel: int
+    rango: list[int]
+    pivote: int | float
+    izquierda: int
+    derecha: int
+
+
+class ResumenLV(BaseModel):
+    algoritmo: str
+    tipo: str
+    complejidad: str
+    corridas: list[CorridaLV]
+    tiempo_min_ms: float
+    tiempo_prom_ms: float
+    tiempo_max_ms: float
+    comparaciones_min: int
+    comparaciones_prom: float
+    comparaciones_max: int
+    todas_correctas: bool
+    particiones_primera_corrida: list[ParticionQS]
+
+
+class ResultadoDeterminista(BaseModel):
+    algoritmo: str
+    tipo: str
+    complejidad: str
+    tiempo_ms: float
+    memoria_kb: float
+    comparaciones: int
+    profundidad: int
+    correcto: bool
+    particiones: list[ParticionQS]
+
+
+class QuicksortResponse(BaseModel):
+    n: int
+    distribucion: str
+    comparaciones_esperadas: float = Field(..., description="≈ 1.39 · n · log₂ n.")
+    aleatorizado: ResumenLV
+    determinista: ResultadoDeterminista | None = Field(
+        ..., description="null si n > 5000 (su O(n²) tardaría demasiado)."
+    )
+    explicacion: str
+    explicacion_ia: bool = False
+
+
+class BenchmarkProbRequest(BaseModel):
+    compuesto: int = Field(
+        1891, ge=9, le=20_000, description="Compuesto impar con el que se mide el error de Miller-Rabin."
+    )
+    k_max: int = Field(8, ge=1, le=20)
+    ensayos: int = Field(20_000, ge=100, le=100_000, description="Pruebas de Miller-Rabin por cada k.")
+    tamanos: list[int] = Field(
+        default_factory=lambda: [1000, 5000, 10_000, 20_000],
+        min_length=2,
+        max_length=8,
+        description="Tamaños N (cada uno ≤ 50 000) para medir el tiempo.",
+    )
+    k_tiempo: int = Field(10, ge=1, le=40, description="Rondas usadas en la medición de tiempo.")
+    semilla: int | None = 0
+
+    @model_validator(mode="after")
+    def validar(self) -> "BenchmarkProbRequest":
+        from core import probabilistas
+
+        if self.compuesto % 2 == 0 or probabilistas.es_primo_exacto(self.compuesto):
+            raise ValueError("`compuesto` debe ser un número compuesto impar.")
+        if any(not 10 <= n <= 50_000 for n in self.tamanos):
+            raise ValueError("Cada tamaño N debe estar entre 10 y 50 000.")
+        self.tamanos = sorted(set(self.tamanos))
+        return self
+
+
+class PuntoErrorK(BaseModel):
+    k: int
+    error_empirico: float
+    error_teorico: float = Field(..., description="(fracción de mentirosos)^k.")
+    cota: float = Field(..., description="4⁻ᵏ.")
+    fallos: int
+
+
+class PuntoTiempoN(BaseModel):
+    n: int
+    miller_rabin_ms: float
+    quicksort_prom_ms: float
+    quicksort_min_ms: float
+    quicksort_max_ms: float
+
+
+class BenchmarkProbResponse(BaseModel):
+    compuesto: int
+    fraccion_mentirosos: float
+    ensayos: int
+    error_vs_k: list[PuntoErrorK]
+    tiempo_vs_n: list[PuntoTiempoN]
+    explicacion: str
+    explicacion_ia: bool = False
+
+
+# ---------------------------------------------------------------------------
+# Módulo 1: cadenas, lenguajes y autómatas
+# ---------------------------------------------------------------------------
+
+MAX_LONGITUD_CADENA = 1_000
+MAX_ELEMENTOS_LENGUAJE = 200
+MAX_RESULTADO = 100_000
+
+Cadena = Annotated[str, Field(max_length=MAX_LONGITUD_CADENA)]
+
+
+class ConcatenarRequest(BaseModel):
+    a: Cadena = Field(..., examples=["ab"])
+    b: Cadena = Field(..., examples=["ba"])
+
+
+class UnirRequest(BaseModel):
+    cadenas: list[Cadena] = Field(..., max_length=MAX_ELEMENTOS_LENGUAJE, examples=[["ab", "c", "d"]])
+
+
+class PotenciaRequest(BaseModel):
+    cadena: Cadena = Field(..., examples=["ab"])
+    n: int = Field(..., ge=0, le=10_000, examples=[3])
+
+    @model_validator(mode="after")
+    def validar_tamano(self) -> "PotenciaRequest":
+        if len(self.cadena) * self.n > MAX_RESULTADO:
+            raise ValueError(
+                f"|w|·n = {len(self.cadena) * self.n} supera el máximo de {MAX_RESULTADO} símbolos."
+            )
+        return self
+
+
+class CadenaResponse(BaseModel):
+    resultado: str
+    explicacion: str
+    explicacion_ia: bool = False
+
+
+Lenguaje = Annotated[list[Cadena], Field(max_length=MAX_ELEMENTOS_LENGUAJE)]
+
+
+class DosLenguajesRequest(BaseModel):
+    L: Lenguaje = Field(..., examples=[["a", "ab"]])
+    M: Lenguaje = Field(..., examples=[["b", "ab"]])
+
+
+class ComplementoRequest(BaseModel):
+    L: Lenguaje = Field(..., examples=[["a", "ab"]])
+    alfabeto: list[Annotated[str, Field(min_length=1, max_length=5)]] = Field(
+        ..., min_length=1, max_length=10, examples=[["a", "b"]]
+    )
+    max_length: int = Field(..., ge=0, le=12, examples=[2])
+
+    @model_validator(mode="after")
+    def validar_universo(self) -> "ComplementoRequest":
+        k = len(set(self.alfabeto))
+        universo = sum(k**i for i in range(self.max_length + 1))
+        if universo > MAX_RESULTADO:
+            raise ValueError(
+                f"Σ* acotado a longitud {self.max_length} tendría {universo} cadenas "
+                f"(máximo {MAX_RESULTADO}); reduce max_length o el alfabeto."
+            )
+        return self
+
+
+class ClausuraKleeneRequest(BaseModel):
+    L: Lenguaje = Field(..., examples=[["a", "bb"]])
+    max_elementos: int = Field(8, ge=1, le=500)
+
+
+class LenguajeResponse(BaseModel):
+    resultado: list[str]
+    explicacion: str
+    explicacion_ia: bool = False
+
+
+class ResultadoCadenaAutomata(BaseModel):
+    cadena: str
+    cadena_mostrada: str
+    aceptada: bool
+    estado_final_alcanzado: str | None = Field(None, description="Solo AFD.")
+    estados_alcanzados: list[str] | None = Field(None, description="Solo AFND.")
+    estados_finales_alcanzados: list[str] | None = Field(None, description="Solo AFND.")
+    notacion: str = Field(..., description="Traza de estados (configuraciones o conjuntos).")
+    transiciones: list[str]
+    camino_aceptacion: str | None = Field(None, description="Solo AFND: un camino que acepta.")
+    motivo: str | None
+    explicacion: str
+
+
+class AutomataResponse(BaseModel):
+    tipo: str = Field(..., description="AFD, AFND o AFND-λ.")
+    estados: list[str]
+    alfabeto: list[str]
+    estado_inicial: str
+    estados_finales: list[str]
+    resultados: list[ResultadoCadenaAutomata]
+    explicacion: str
+    explicacion_ia: bool = False
+
+
+# ---------------------------------------------------------------------------
+# Módulo 3: análisis de complejidad (formato=json)
+# ---------------------------------------------------------------------------
+
+
+class LineaComplejidad(BaseModel):
+    linea: int
+    codigo: str
+    complejidad: str
+    cuenta: bool = Field(..., description="False si la línea no se considera en el caso analizado.")
+    nota: str | None
+
+
+class FuncionComplejidad(BaseModel):
+    nombre: str
+    linea: int | None
+    lineas: list[LineaComplejidad]
+    suma: str
+    suma_agrupada: str
+    recurrencia: str | None
+    complejidad: str
+
+
+class ProgramaComplejidad(BaseModel):
+    suma: str
+    suma_agrupada: str
+    complejidad: str
+    funciones_mayor_grado: list[str]
+
+
+class ComplejidadResponse(BaseModel):
+    archivo: str
+    caso: str
+    notacion: str
+    funciones: list[FuncionComplejidad]
+    programa: ProgramaComplejidad
+    archivo_anotado: str
+    explicacion: str
+    explicacion_ia: bool = False

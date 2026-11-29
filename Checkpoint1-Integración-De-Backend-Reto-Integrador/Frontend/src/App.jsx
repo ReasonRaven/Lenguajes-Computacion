@@ -1,15 +1,20 @@
 import { useEffect, useState } from "react";
+import { fijarSimularSinIA, obtenerSimularSinIA } from "./api.js";
 import Inicio from "./modulos/Inicio.jsx";
 import Modulo1 from "./modulos/Modulo1.jsx";
 import Modulo2 from "./modulos/Modulo2.jsx";
 import Modulo3 from "./modulos/Modulo3.jsx";
+import Modulo4 from "./modulos/Modulo4.jsx";
+import Modulo5 from "./modulos/Modulo5.jsx";
 import { INTEGRANTES } from "./datos.js";
 
 const SECCIONES = [
   { id: "inicio", titulo: "Inicio", componente: Inicio },
-  { id: "modulo1", titulo: "1 · Lenguajes y autómatas", componente: Modulo1 },
-  { id: "modulo2", titulo: "2 · Logística y rutas", componente: Modulo2 },
-  { id: "modulo3", titulo: "3 · Escalabilidad", componente: Modulo3 },
+  { id: "modulo1", titulo: "1 · Autómatas", componente: Modulo1 },
+  { id: "modulo2", titulo: "2 · Grafos", componente: Modulo2 },
+  { id: "modulo3", titulo: "3 · Complejidad", componente: Modulo3 },
+  { id: "modulo4", titulo: "4 · Corte de varillas", componente: Modulo4 },
+  { id: "modulo5", titulo: "5 · Probabilísticos", componente: Modulo5 },
 ];
 
 function seccionDelHash() {
@@ -19,6 +24,7 @@ function seccionDelHash() {
 
 export default function App() {
   const [actual, setActual] = useState(seccionDelHash);
+  const [sinIA, setSinIA] = useState(obtenerSimularSinIA);
 
   useEffect(() => {
     const alCambiar = () => setActual(seccionDelHash());
@@ -31,14 +37,19 @@ export default function App() {
     window.scrollTo({ top: 0 });
   };
 
+  const alternarIA = (valor) => {
+    fijarSimularSinIA(valor);
+    setSinIA(valor);
+  };
+
   return (
     <div className="app">
       <header className="encabezado">
         <div className="marca">
           <span className="logo" aria-hidden="true">λ</span>
           <div>
-            <h1>AutomataLab</h1>
-            <p>Autómatas, rutas y complejidad algorítmica</p>
+            <h1>Lenguajes de Computación</h1>
+            <p>Autómatas, rutas, complejidad y algoritmos probabilísticos</p>
           </div>
         </div>
         <nav className="nav" aria-label="Módulos">
@@ -53,7 +64,19 @@ export default function App() {
             </button>
           ))}
         </nav>
+        <label
+          className={`interruptor ${sinIA ? "activo" : ""}`}
+          title="Cada petición le pide al backend actuar como si el LLM estuviera desconectado: las explicaciones salen de las plantillas deterministas."
+        >
+          <input type="checkbox" checked={sinIA} onChange={(e) => alternarIA(e.target.checked)} />
+          Simular caída de la IA
+        </label>
       </header>
+      {sinIA && (
+        <div className="aviso-ia" role="status">
+          IA desconectada (simulación): las explicaciones usan las plantillas de respaldo.
+        </div>
+      )}
 
       <main className="contenido">
         {/* Los módulos se montan una vez y se ocultan, para conservar lo capturado al cambiar de pestaña. */}
@@ -65,7 +88,7 @@ export default function App() {
       </main>
 
       <footer className="pie">
-        Reto Integrador (Examen parcial #2) · Lenguajes de la Computación ·{" "}
+        Reto Integrador · Lenguajes de la Computación ·{" "}
         {INTEGRANTES.map((i) => i.nombre).join(" · ")}
       </footer>
     </div>

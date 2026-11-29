@@ -19,6 +19,7 @@ import ErrorMsg from "../components/ErrorMsg.jsx";
 import Explicacion from "../components/Explicacion.jsx";
 import ListaInput from "../components/ListaInput.jsx";
 import Segmentado from "../components/Segmentado.jsx";
+import GraficaLinea from "../components/GraficaLinea.jsx";
 
 ChartJS.register(BarElement, CategoryScale, Legend, LinearScale, LineElement, LogarithmicScale, PointElement, Tooltip);
 
@@ -37,11 +38,11 @@ export default function Modulo3() {
     <>
       <div className="cabecera-modulo">
         <span className="etiqueta">Módulo 3</span>
-        <h2>Auditoría de escalabilidad y benchmark de algoritmos</h2>
+        <h2>Complejidad, P vs NP y benchmark de algoritmos</h2>
         <p>
-          Dos algoritmos pueden resolver el mismo problema con costos muy distintos. Ordena los
-          mismos datos con varios algoritmos, mide su tiempo y memoria, y observa cómo crece el
-          costo cuando aumenta el tamaño de la entrada.
+          Dos algoritmos pueden resolver el mismo problema con costos muy distintos. Audita los
+          bucles anidados de un programa, compara el TSP exacto O(n!) con el voraz O(n²) y mide cómo
+          crece el costo cuando aumenta el tamaño de la entrada.
         </p>
       </div>
       <div style={{ marginBottom: "1rem" }}>
@@ -53,12 +54,14 @@ export default function Modulo3() {
             { valor: "ordenamiento", texto: "Comparar ordenamientos" },
             { valor: "escalabilidad", texto: "Escalabilidad (gráfica vs n)" },
             { valor: "complejidad", texto: "Analizador de complejidad" },
+            { valor: "tsp", texto: "P vs NP: TSP exacto vs voraz" },
           ]}
         />
       </div>
       <div hidden={vista !== "ordenamiento"}><Ordenamiento /></div>
       <div hidden={vista !== "escalabilidad"}><Escalabilidad /></div>
       <div hidden={vista !== "complejidad"}><Complejidad /></div>
+      <div hidden={vista !== "tsp"}><TSPEmpirico /></div>
     </>
   );
 }
@@ -448,6 +451,115 @@ function Complejidad() {
           <Explicacion texto={datos.explicacion} ia={datos.explicacion_ia} />
           <h4 style={{ marginTop: "1rem" }}>Código anotado</h4>
           <pre className="codigo">{datos.archivo_anotado}</pre>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function TSPEmpirico() {
+  const [nMin, setNMin] = useState(4);
+  const [nMax, setNMax] = useState(9);
+  const [semilla, setSemilla] = useState(0);
+  const [log, setLog] = useState(true);
+  const { cargando, error, datos, ejecutar } = useLlamada();
+
+  const enviar = (e) => {
+    e.preventDefault();
+    ejecutar(() =>
+      post("/complejidad/tsp-empirico", {
+        n_min: Number(nMin),
+        n_max: Number(nMax),
+        semilla: semilla === "" ? null : Number(semilla),
+      })
+    );
+  };
+
+  return (
+    <>
+      <form className="panel" onSubmit={enviar}>
+        <h3>Prueba empírica del agente viajero (TSP)</h3>
+        <p className="suave">
+          Para cada número de ciudades n se genera un grafo completo y se resuelve dos veces: por
+          fuerza bruta (prueba los (n − 1)! ciclos, O(n!), siempre óptimo) y con el vecino más
+          cercano (O(n²), rápido pero sin garantía). Se mide el tiempo con <code>perf_counter</code> y
+          la memoria con <code>tracemalloc</code>.
+        </p>
+        <div className="rejilla">
+          <label className="campo">n mínimo<input type="number" min="3" max="10" value={nMin} onChange={(e) => setNMin(e.target.value)} /></label>
+          <label className="campo">
+            n máximo
+            <span className="ayuda">Máximo 10: (10 − 1)! = 362 880 ciclos.</span>
+            <input type="number" min="3" max="10" value={nMax} onChange={(e) => setNMax(e.target.value)} />
+          </label>
+          <label className="campo">Semilla<input type="number" value={semilla} onChange={(e) => setSemilla(e.target.value)} /></label>
+        </div>
+        <div style={{ marginTop: "1rem" }}>
+          <BotonEnviar cargando={cargando}>Ejecutar prueba</BotonEnviar>
+        </div>
+        <ErrorMsg error={error} />
+      </form>
+
+      {datos && (
+        <div className="panel">
+          <div className="fila" style={{ justifyContent: "space-between", marginBottom: "0.5rem" }}>
+            <h3 style={{ margin: 0 }}>Tiempo contra número de ciudades</h3>
+            <label className="fila" style={{ gap: "0.4rem", alignItems: "center" }}>
+              <input type="checkbox" checked={log} onChange={(e) => setLog(e.target.checked)} />
+              Escala logarítmica
+            </label>
+          </div>
+          <GraficaLinea
+            log={log}
+            tituloX="n (ciudades)"
+            tituloY="Tiempo (ms)"
+            series={[
+              { etiqueta: `${datos.fuerza_bruta.algoritmo} · ${datos.fuerza_bruta.complejidad}`, color: "#e11d48", puntos: datos.puntos.map((p) => ({ x: p.n, y: p.fuerza_bruta_ms })) },
+              { etiqueta: `${datos.voraz.algoritmo} · ${datos.voraz.complejidad}`, color: "#2563eb", puntos: datos.puntos.map((p) => ({ x: p.n, y: p.voraz_ms })) },
+            ]}
+          />
+          <h4 style={{ marginTop: "1rem" }}>Error del voraz respecto al óptimo</h4>
+          <GraficaLinea
+            alto={240}
+            tituloX="n (ciudades)"
+            tituloY="Error del voraz (%)"
+            series={[{ etiqueta: "(costo voraz − óptimo) / óptimo", color: "#d97706", puntos: datos.puntos.map((p) => ({ x: p.n, y: p.error_voraz_pct })) }]}
+          />
+          <div className="tabla-scroll" style={{ marginTop: "1rem" }}>
+            <table>
+              <thead>
+                <tr>
+                  <th className="num">n</th>
+                  <th className="num">Ciclos (n − 1)!</th>
+                  <th className="num">Fuerza bruta (ms)</th>
+                  <th className="num">Fuerza bruta (KB)</th>
+                  <th className="num">Voraz (ms)</th>
+                  <th className="num">Voraz (KB)</th>
+                  <th className="num">Costo óptimo</th>
+                  <th className="num">Costo voraz</th>
+                  <th className="num">Error</th>
+                </tr>
+              </thead>
+              <tbody>
+                {datos.puntos.map((p) => (
+                  <tr key={p.n} title={`Óptima: ${p.ruta_optima.join(" → ")}\nVoraz: ${p.ruta_voraz.join(" → ")}`}>
+                    <td className="num">{p.n}</td>
+                    <td className="num">{p.permutaciones.toLocaleString("es-MX")}</td>
+                    <td className="num">{fmt(p.fuerza_bruta_ms)}</td>
+                    <td className="num">{fmt(p.fuerza_bruta_kb, 2)}</td>
+                    <td className="num">{fmt(p.voraz_ms)}</td>
+                    <td className="num">{fmt(p.voraz_kb, 2)}</td>
+                    <td className="num">{fmt(p.costo_optimo, 2)}</td>
+                    <td className="num">{p.costo_voraz === null ? "—" : fmt(p.costo_voraz, 2)}</td>
+                    <td className="num">{p.error_voraz_pct === 0 ? <span className="insignia ok">óptimo</span> : `${fmt(p.error_voraz_pct, 2)} %`}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Explicacion texto={datos.explicacion} ia={datos.explicacion_ia} />
         </div>
       )}
     </>

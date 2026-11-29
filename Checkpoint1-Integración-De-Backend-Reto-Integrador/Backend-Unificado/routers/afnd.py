@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 from core import afnd as afnd_ops
 from core import explicaciones
 from core.automatas import AutomataInvalido
+from schemas import AutomataResponse
 
 router = APIRouter(prefix="/afnd", tags=["Módulo 1 · Lenguajes y autómatas"])
 # El mismo evaluador bajo /afnd-e: un AFND con transiciones λ (ε) es un AFND-ε.
@@ -13,6 +14,7 @@ router_e = APIRouter(prefix="/afnd-e", tags=["Módulo 1 · Lenguajes y autómata
 class EvaluarAFNDRequest(BaseModel):
     tabla: dict[str, dict[str, str | list[str] | None]] = Field(
         ...,
+        max_length=100,
         description=(
             "Tabla de transición: estado -> símbolo -> lista de estados destino. "
             "La columna λ (también 'lambda', 'ε' o '') es opcional y no forma "
@@ -28,12 +30,12 @@ class EvaluarAFNDRequest(BaseModel):
         ],
     )
     estado_inicial: str = Field(..., examples=["q0"])
-    estados_finales: list[str] = Field(..., examples=[["q3"]])
-    cadenas: list[str] = Field(..., examples=[["abb", "aabb", "ab"]])
+    estados_finales: list[str] = Field(..., max_length=100, examples=[["q3"]])
+    cadenas: list[str] = Field(..., max_length=50, examples=[["abb", "aabb", "ab"]])
 
 
-@router.post("/evaluar", summary="Evaluar cadenas en un AFND (con o sin λ)")
-@router_e.post("/evaluar", summary="Evaluar cadenas en un AFND-ε (con transiciones λ/ε)")
+@router.post("/evaluar", summary="Evaluar cadenas en un AFND (con o sin λ)", response_model=AutomataResponse)
+@router_e.post("/evaluar", summary="Evaluar cadenas en un AFND-ε (con transiciones λ/ε)", response_model=AutomataResponse)
 def evaluar(body: EvaluarAFNDRequest) -> dict:
     try:
         resultado = afnd_ops.evaluar(

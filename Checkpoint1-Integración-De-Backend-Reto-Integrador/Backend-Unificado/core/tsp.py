@@ -13,6 +13,7 @@ Si el grafo no es completo, las aristas que faltan cuentan como costo ∞.
 """
 
 import math
+from itertools import permutations
 
 from core import grafos
 
@@ -24,6 +25,14 @@ EXACTO = {
     "algoritmo": "TSP exacto (programación dinámica de Held-Karp)",
     "clase": "NP-difícil",
     "complejidad": "O(n² · 2ⁿ) tiempo, O(n · 2ⁿ) memoria",
+}
+# (n − 1)! ciclos: con 10 nodos son 362 880, ~1 s en Python.
+MAX_NODOS_FUERZA_BRUTA = 10
+
+FUERZA_BRUTA = {
+    "algoritmo": "TSP exacto por fuerza bruta (todas las permutaciones)",
+    "clase": "NP-difícil",
+    "complejidad": "O(n!)",
 }
 VORAZ = {
     "algoritmo": "TSP con heurística voraz (vecino más cercano)",
@@ -133,6 +142,57 @@ def tsp_exacto(grafo: grafos.Grafo, origen: str) -> dict:
         "nodos_recorridos": estados,
         "operaciones": transiciones,
         "motivo": f"Ciclo óptimo de costo {mejor:g} ({estados} estados evaluados).",
+    }
+
+
+def tsp_fuerza_bruta(grafo: grafos.Grafo, origen: str) -> dict:
+    """Prueba los (n − 1)! órdenes posibles de los nodos restantes y se queda
+    con el ciclo más barato. Es la definición del problema escrita como
+    algoritmo: siempre da el óptimo, pero el número de ciclos crece como n!.
+
+    Los nodos recorridos son los ciclos evaluados; las operaciones, las sumas
+    de aristas hechas.
+    """
+    nodos = [origen] + [nodo for nodo in grafo if nodo != origen]
+    n = len(nodos)
+    if n == 1:
+        return {
+            "solucion": True,
+            "ruta": [origen],
+            "costo": 0.0,
+            "nodos_recorridos": 1,
+            "operaciones": 0,
+            "motivo": "El grafo tiene un solo nodo: el ciclo es trivial.",
+        }
+    pesos = _matriz_pesos(grafo, nodos)
+    mejor_costo, mejor_orden = math.inf, None
+    ciclos = operaciones = 0
+    for orden in permutations(range(1, n)):
+        ciclos += 1
+        costo = pesos[0][orden[0]]
+        anterior = orden[0]
+        for actual in orden[1:]:
+            costo += pesos[anterior][actual]
+            anterior = actual
+        costo += pesos[anterior][0]
+        operaciones += n
+        if costo < mejor_costo:
+            mejor_costo, mejor_orden = costo, orden
+    if mejor_orden is None or math.isinf(mejor_costo):
+        return _sin_ciclo(
+            f"Se evaluaron los {ciclos} ciclos posibles y ninguno existe completo en el grafo.",
+            ciclos,
+            operaciones,
+        )
+    ruta = [origen] + [nodos[i] for i in mejor_orden] + [origen]
+    return {
+        "solucion": True,
+        "ruta": ruta,
+        "costo": mejor_costo,
+        "nodos_recorridos": ciclos,
+        "operaciones": operaciones,
+        "motivo": f"Se evaluaron los {ciclos} ciclos posibles ((n − 1)! con n = {n}); "
+        f"el más barato cuesta {mejor_costo:g}.",
     }
 
 
